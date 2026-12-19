@@ -1,0 +1,77 @@
+#!markdown
+
+# Выбор средств обнаружения вторжений для OpenSOC
+
+Запускайте ячейки последовательно. Модель читает groups.csv и author.csv. Первая таблица содержит три групповых суждения из [Abdel-Basset et al., 2022, табл. 11](https://doi.org/10.3390/s22114123) и анкету автора. Четвёртая группа используется для контроля. Данные адаптированы к шкале 1–9 по таблице 1, лицензия CC BY 4.0.
+
+#!fsharp
+
+#load "Model.fsx"
+open Model
+
+let fmt (x:decimal) = x.ToString("0.####",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
+let show title labels columns rows =
+    printfn "\n%s" title
+    printfn "%-13s %s" "" (columns |> List.map (sprintf "%10s") |> String.concat " ")
+    List.iter2 (fun (name:string) values ->
+        printfn "%-13s %s" name (values |> List.map (fmt >> sprintf "%10s") |> String.concat " ")) labels rows
+let alts = ids |> List.map (fun i -> sprintf "A%d" (i+1))
+List.iter2 (printfn "%s   %s") alts alternatives
+show "Исходные оценки" names ["K1 W";"K1 O";"K2 W";"K2 O";"K3 Sur";"K3 Zeek";"K3 Sn";"K4 Sur";"K4 Zeek";"K4 Sn"] responses
+show "Нагрузка" alts ["Классы";"МБ/сут";"Замены"] (List.map raw ids)
+show "Нормированные значения" alts criteria scores
+
+#!markdown
+
+## Согласованность и индивидуальные предпочтения
+
+По первым четырём признакам строим оценки каждого источника. У связанных рангов учитывается среднее место. Спирмен вычисляется как корреляция рангов.
+
+#!fsharp
+
+show "Экспертная полезность" names alts individual
+show "Ранги" names alts ranks
+show "Близость к среднему и поправки на связи" ["c";"T"] names [competence;List.map ties ranks]
+let describe = Option.map fmt >> Option.defaultValue "н/д"
+printfn "Кендалл W = %s" (describe kendall)
+for i,j in pairs experts do
+    printfn "Спирмен %s и %s = %s" names[i] names[j] (describe (spearman i j))
+show "Предпочтения по баллам" (pairsAlt |> List.map (fun (i,j) -> alts[i]+" / "+alts[j])) names votes
+show "Сводка ранжирования" ["Сумма рангов";"Очки";"Среднее"] alts [sums;points;meanRows individual]
+
+#!markdown
+
+## Выбор при определённости и неопределённости
+
+В S1 действуют исходные веса, в S2 приоритет имеет охват журналов, в S3 — экономия места. По Сэвиджу и расстоянию до идеала оптимален минимум.
+
+#!fsharp
+
+let regimes = ["S1";"S2";"S3"]
+show "Веса режимов" regimes criteria weights
+show "Сравнение" ["Базовый";"С весами c";"С нуля"] alts [baseValues;adjusted;greenfield]
+printfn "Парето — %s" (pareto |> List.map (fun i -> alts[i]) |> String.concat ", ")
+show "Выигрыши" alts regimes payoffs
+show "Сожаления" alts regimes regrets
+show "Вероятности" ["P"] regimes [probabilities]
+show "Известное состояние и риск" alts ["S3";"Ожидание";"P порога"] risk
+show "Неизвестные вероятности" alts ["Вальд";"Лаплас";"Сэвидж";"Гурвиц"] decisions
+show "Гарантии и отклонения" ["Качество";"Ресурсы";"До идеала"] alts [quality;cost;distances]
+printfn "Порог уступки — %s" (fmt cutoff)
+
+#!markdown
+
+## Нечёткие оценки и проверка устойчивости
+
+Сравним аддитивную свёртку и вывод по правилам. В конце пересчитаем базовое решение при поочерёдном исключении источников.
+
+#!fsharp
+
+show "Принадлежности" alts criteria members
+show "Нечёткое сравнение" alts ["Сумма";"Высокая";"Средняя";"Низкая";"Вывод"] fuzzy
+show "Без одной строки" names alts (List.map leaveOut experts)
+show "Контроль по исходным публикации и анкете автора" ["Без G1";"Без G2";"Без G3";"Без G4";"Только группы"] alts (comparePanels @ [publishedOnly])
+for s,j in [1,1;2,2] do
+    let a,b = baseValues[0]-baseValues[j],scenarios[s].[0]-scenarios[s].[j]
+    if a<>b && a*b<=0m then printfn "Равенство A1 и %s на пути к %s при доле %s %%" alts[j] regimes[s] (fmt (100m*a/(a-b)))
+printfn "Базовый выбор — %s" (winners baseValues)

@@ -1,0 +1,52 @@
+% !TeX program = lualatex
+\documentclass[a4paper,14pt]{extarticle}
+\usepackage{preamble}
+\hypersetup{pdftitle={Анкета. Средства обнаружения вторжений для OpenSOC},pdfauthor={Н. И. Репников}}
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+{\bfseries Анкета эксперта}\\
+Выбор средств обнаружения вторжений для OpenSOC
+\end{center}
+\noindent Код участника \rule{3cm}{0.4pt}\hfill Дата \rule{3.5cm}{0.4pt}\par
+\noindent Опыт работы со средствами ИБ \hrulefill
+
+\medskip
+Учебный центр мониторинга обслуживает 50 узлов и один сетевой
+сегмент. Дежурному нужно сопоставить тревогу сетевого датчика
+с записями приложений и операционной системы на узле. Каждый из
+двух вариантов контроля узлов (Wazuh, OSSEC) можно сочетать с
+любым из трёх датчиков (Suricata, Zeek, Snort).
+
+Оцените компоненты независимо. Впишите по одному целому числу
+в каждую пустую клетку. Балл 1 означает крайне низкую пригодность,
+3~– низкую, 5~– среднюю, 7~– высокую, 9~– крайне высокую. Допустимы
+промежуточные оценки. Если данных недостаточно, укажите «Н/Д».
+\bigskip
+
+\noindent\textbf{Средства контроля узлов}\par\smallskip
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|c|c|}
+\hline
+Задача & Wazuh & OSSEC \\ \hline
+\rule[-.6em]{0pt}{2em}Анализ системных журналов узла & & \\ \hline
+\rule[-.6em]{0pt}{2em}Анализ журналов приложений & & \\ \hline
+\end{tabularx}
+\bigskip
+
+\noindent\textbf{Сетевые датчики}\par\smallskip
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|c|c|c|}
+\hline
+Задача & Suricata & Zeek & Snort \\ \hline
+\rule[-.6em]{0pt}{2em}Анализ сетевых пакетов & & & \\ \hline
+Формирование полезных для разбора инцидента оповещений & & & \\ \hline
+\end{tabularx}
+\bigskip
+
+\noindent\textbf{Что сильнее всего повлияло на ваши оценки?}
+\par\noindent\rule{\linewidth}{0.35pt}\par\noindent\rule{\linewidth}{0.35pt}
+
+\medskip
+{\small Ответы используются в курсовой работе в обезличенном виде.
+Для каждого участника по десяти указанным баллам будут рассчитаны
+предпочтения по всем 15 парам комплексов.}
+\end{document}

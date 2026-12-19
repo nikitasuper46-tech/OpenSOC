@@ -1,0 +1,5 @@
+id;HLC_Wazuh;HLC_OSSEC;ALC_Wazuh;ALC_OSSEC;NPC_Suricata;NPC_Zeek;NPC_Snort;ISC_Suricata;ISC_Zeek;ISC_Snort
+G1;8;8;5;5;6;3;3;7;7;7
+G2;7;7;8;8;8;7;7;7;8;8
+G3;7;7;6;6;7;4;4;7;7;7
+G4;8;8;7;7;9;8;8;7;7;7

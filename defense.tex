@@ -1,0 +1,183 @@
+% !TeX program = lualatex
+\documentclass[aspectratio=169,11pt,usepdftitle=false]{beamer}
+\usepackage{fontspec}
+\usepackage{tikz}
+\setsansfont{Arial}
+\usepackage[english,russian]{babel}
+\input{results.tex}
+\definecolor{navy}{HTML}{183348}
+\definecolor{teal}{HTML}{006B66}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{title}{fg=navy}
+\setbeamercolor{block title}{fg=white,bg=teal}
+\setbeamercolor{block body}{fg=navy,bg=teal!7}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\hypersetup{pdftitle={Выбор средств обнаружения вторжений для OpenSOC},pdfauthor={Никита Репников}}
+\title[Обнаружение вторжений для OpenSOC]{Выбор средств обнаружения вторжений\\для OpenSOC}
+\subtitle{Курсовая работа по дисциплине\\«Формализованные модели и методы решения аналитических задач»}
+\author[Н. И. Репников]{Н.~И.~Репников, группа 725-М1\\[0.4em]\small Руководитель~– доцент кафедры КИБЭВС Д.~И.~Новохрестова}
+\institute{Томский государственный университет систем управления и радиоэлектроники}
+\date{Томск, 2026}
+\newcommand{\result}[1]{\par\medskip\begin{beamercolorbox}[sep=0.7em,wd=\textwidth]{block body}#1\end{beamercolorbox}}
+\newcommand{\tcols}{\setlength{\tabcolsep}{0.85em}\renewcommand{\arraystretch}{1.15}}
+\newcommand{\cellbar}[5]{%
+  \fill[navy!8] (#1,#2) rectangle ++(2.35,0.27);
+  \fill[#5] (#1,#2) rectangle ++({2.35*#3},0.27);
+  \node[anchor=west,text=#5,font=\footnotesize\bfseries] at ({#1+2.35},{#2+0.135}) {#4};}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Как связать сетевую тревогу с рабочей станцией}
+\begin{block}{Задача дежурного}
+В 10:15 датчик сообщил о соединении с тестовым адресом. Нужно определить
+станцию и проверить по её журналам, какое приложение выполняло запрос.
+\end{block}
+\medskip
+\begin{columns}[T,onlytextwidth]
+\column{0.47\linewidth}
+\textbf{Условия учебного контура}
+\begin{itemize}
+\item 50 станций с агентом Wazuh
+\item Один сетевой сегмент
+\item До 200 МБ журналов в сутки
+\end{itemize}
+\column{0.5\linewidth}
+\textbf{Результат выбора}
+\begin{itemize}
+\item Средство анализа журналов узла
+\item Независимый сетевой датчик
+\item Порядок проверки на стенде
+\end{itemize}
+\end{columns}
+\result{Исходная нагрузка задана для расчёта. Фактический поток нужно измерить в пилоте.}
+\end{frame}
+
+\begin{frame}{Две платформы и три датчика дают шесть комплексов}
+\centering\tcols
+\begin{tabular}{|l|c|c|c|}\hline
+Узловой компонент & Suricata & Zeek & Snort \\ \hline
+Wazuh & \(A_1\) & \(A_2\) & \(A_3\) \\ \hline
+OSSEC с ELK-stack & \(A_4\) & \(A_5\) & \(A_6\) \\ \hline
+\end{tabular}
+\par\bigskip\raggedright
+\textbf{Каждый комплекс сохраняет журналы системы и приложений.}
+\begin{itemize}
+\item Suricata добавляет тревоги, сведения о потоках и запросы DNS.
+\item Zeek в выбранном профиле сохраняет также сведения HTTP.
+\item Snort передаёт в архив только сетевые тревоги.
+\end{itemize}
+\result{Velociraptor доступен для дополнительного сбора артефактов во всех шести вариантах.}
+\end{frame}
+
+\begin{frame}{Семь критериев оценки}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\linewidth}
+\textbf{Четыре экспертных критерия}
+\begin{enumerate}
+\item Анализ системных журналов
+\item Анализ журналов приложений
+\item Анализ пакетов
+\item Полезность тревог
+\end{enumerate}
+\smallskip
+Каждая оценка от 1 до 9 переводится в шкалу от 0 до 1.
+\column{0.46\linewidth}
+\textbf{Три расчётных критерия}
+\par\medskip
+\centering\small
+\begin{tabular}{|c|c|c|c|}\hline
+Код & Классы & МБ/сут & Замены \\ \hline
+\InputRows
+\end{tabular}
+\end{columns}
+\result{В базовом режиме 60\,\% веса отведено качеству анализа, 20\,\% охвату журналов и по 10\,\% резерву места и сохранению агентов.}
+\end{frame}
+
+\begin{frame}{Что показали экспертные оценки}
+\small
+В основном расчёте использованы три групповых ответа из публикации
+и одна индивидуальная анкета автора. Четвёртая группа оставлена для проверки.
+\par\medskip\centering\tcols
+\begin{tabular}{|c|c|c|c|c|c|c|}\hline
+Код & G1 & G2 & G3 & Автор & Сумма рангов & Очки по парам \\ \hline
+\RankRows
+\end{tabular}
+\par\medskip\raggedright
+\(W=\KendallValue\). У G2 порядок обратен G1 и G3. Предпочтения по 15 парам
+рассчитаны по баллам каждой строки.
+\par\smallskip
+{\scriptsize Источник групповых оценок~– Abdel-Basset et al., Sensors, 2022, табл.~11.
+\href{https://doi.org/10.3390/s22114123}{DOI 10.3390/s22114123}.}
+\end{frame}
+
+\begin{frame}{Как приоритеты смены меняют выбор}
+\centering
+\begin{tikzpicture}[x=0.948cm,y=1cm,font=\small]
+\node[anchor=west] at (0,0.42) {Комплекс};
+\node[anchor=west] at (3.4,0.42) {Базовый режим};
+\node[anchor=west] at (7.2,0.42) {Полнота журналов};
+\node[anchor=west] at (11,0.42) {Экономия места};
+\ScenarioBars
+\end{tikzpicture}
+\par\medskip\raggedright\normalsize
+В базовом режиме \(A_1\) опережает \(A_2\) на \(\Advantage\).
+Границу Парето образуют все три варианта с Wazuh.
+\result{На пути от базовых весов к приоритету охвата Zeek лидирует после \(\LimitCoverage\)\,\%. При переходе к экономии места Snort лидирует после \(\LimitStorage\)\,\%.}
+\end{frame}
+
+\begin{frame}{Как выбрать датчик при неизвестном режиме}
+\small\centering\tcols
+\begin{tabular}{|c|c|c|c|c|}\hline
+Код & Вальд \(\uparrow\) & Лаплас \(\uparrow\) & Сэвидж \(\downarrow\) & Гурвиц \(\uparrow\) \\ \hline
+\DecisionRows
+\end{tabular}
+\par\medskip\raggedright\normalsize
+\begin{itemize}
+\item При вероятностях 0,55, 0,25 и 0,20 максимум ожидания у \(A_1\) (\(\Expected\)).
+\item При неизвестных вероятностях Вальд выбирает \(A_3\). У него выше гарантированная полезность.
+\item Лаплас, Сэвидж и Гурвиц выбирают \(A_1\). Его максимальная потеря относительно лучшего решения равна 0,0317.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Устойчивость многокритериального выбора}
+\centering\small\tcols
+\begin{tabular}{|c|c|c|c|}\hline
+Код & Гарантия качества & Гарантия по ресурсам & До идеала \\ \hline
+\RobustRows
+\end{tabular}
+\par\medskip\raggedright\normalsize
+При допустимой уступке 0,05 порог качества равен \(\ConcessionCutoff\).
+Среди прошедших отбор \(A_1\) имеет лучшую гарантию по ресурсам.
+\result{Минимальное расстояние до идеала также у \(A_1\). При замене любой из трёх групп оценками четвёртой базовый лидер сохраняется.}
+\end{frame}
+
+\begin{frame}{Два способа учесть неполное выполнение требований}
+\centering\tcols\small
+\begin{tabular}{|c|c|c|c|c|c|}\hline
+Код & Сумма & Высокая & Средняя & Низкая & Вывод \\ \hline
+\FuzzyRows
+\end{tabular}
+\par\medskip\raggedright\normalsize
+Взвешенная сумма допускает компенсацию слабого показателя.
+Правила учитывают худшее требование в каждой из двух групп.
+\result{Оба расчёта дают первое место \(A_1\). По правилам близок \(A_3\), поскольку у него остаётся больше свободного места в архиве.}
+\end{frame}
+
+\begin{frame}{Для пилота рекомендованы Wazuh и Suricata}
+\begin{block}{Маршрут тревоги}
+Suricata \(\rightarrow\) журнал EVE \(\rightarrow\) агент на датчике
+\(\rightarrow\) менеджер Wazuh \(\rightarrow\) панель аналитика
+\end{block}
+\begin{itemize}
+\item Сверить адрес и время с историей назначения адресов. Открыть журналы найденной станции.
+\item Проверить доставку 30 тестовых тревог за 120 с каждая, привязку к узлам и восстановление после потери связи.
+\item Сравнить фактический объём с прогнозом 140 МБ/сут.
+\end{itemize}
+\result{Для подтверждения выбора нужны независимые анкеты трёх специалистов и испытания в учебном сегменте.}
+\end{frame}
+\end{document}
