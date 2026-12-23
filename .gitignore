@@ -14,3 +14,9 @@
 *.snm
 *.toc
 *.synctex.gz
+/.survey-form-id
+/responses.csv
+/Опрос.xlsx
+
+# Копия Расчёты.xlsx, которую создаёт make published
+/Группы.xlsx

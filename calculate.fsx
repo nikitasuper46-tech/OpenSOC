@@ -15,42 +15,71 @@ let rows name labels data =
 let alt i = math (sprintf "A_%d" (i+1))
 let matrix name labels values = rows name labels (List.map (List.map ru) values)
 let byAlt name values = matrix name (List.map alt ids) values
-let panelIds = names |> List.map (fun x -> if x="Author" then "Автор" else x)
-if primary then failwith "Для новых анкет соберите Excel через make survey-results. Выводы в тексте отчёта требуют повторной интерпретации."
-matrix "BallotRows" panelIds responses
-matrix "WeightRows" ["\\(S_1\\)"; "\\(S_2\\)"; "\\(S_3\\)"] weights
-byAlt "NormRows" scores
+if primary then failwith "Для отдельных анкет используйте make survey-results."
+let ks = [for j in 1..4 -> math $"K_{j}"]
+let labels = ["Равные";"Статья";"ЕК";"РА";"РМ"]
+let showActive m = [for x in m -> [for j,v in List.indexed x -> if spans[j]=0m then "---" else ru v]]
+matrix "BallotRows" names responses
 byAlt "InputRows" (List.map raw ids)
-byAlt "UtilityRows" (List.transpose individual)
-byAlt "RankRows" (List.transpose (ranks @ [sums;points]))
-byAlt "TotalRows" (List.transpose [meanRows individual; baseValues; adjusted; greenfield])
-byAlt "ScenarioRows" payoffs
-byAlt "RegretRows" regrets
-byAlt "RiskRows" risk
-byAlt "DecisionRows" decisions
-byAlt "RobustRows" (List.transpose [quality;cost;distances])
-byAlt "MemberRows" members
+matrix "SumRows" ks meanRanks
+matrix "ExpertRows" labels expertValues
+matrix "ScaleRows" labels fixedValues
+let byPair = [for a,b in pairs experts -> names[a]+"–"+names[b]]
+rows "SpearmanRows" byPair [for a,b in pairs experts -> [for rr in separate -> cell (rho rr a b)] @ [cell (pairP 2 a b)]]
+rows "StatsRows" ks
+    [for j in dimensions do
+        let m = separate[j]
+        let u,v = permutation j
+        yield [ru (columnTotal m);ru (List.sumBy ties m);cell (concordance m);if concordance m=None then "---" else $"{u}/{v}"]]
+matrix "RankCoefRows" ks competence
+matrix "JointRows" ks (List.transpose joint)
+matrix "RankRows" [for k in ks do for h in names -> k+" "+h] (List.concat separate)
+rows "CoefRows" [for k in ks do for name in labels[2..] -> k+" "+name]
+    [for h in List.concat runs -> [for x in List.last h -> x.ToString("0.0000000",CultureInfo.GetCultureInfo("ru-RU"))] @ [string(h.Length-1)]]
+matrix "KemenyRows" ks [for j in dimensions -> fst comparisons[j] @ [decimal (fst byQuestion.Value[j])]]
+matrix "KemenySourceRows" names
+    [for e in experts do
+        let ds = [for m in ballots -> distance (signRow m[e]) (Array.zeroCreate 15) |> decimal]
+        yield ds @ [decimal (fst bySource.Value[e])]]
+rows "NormRows" (List.map alt ids) (showActive scores)
+matrix "WeightRows" ["Базовый";"Охват";"Резерв"] weights
+byAlt "MetricRows" [for i in ids -> [baseValues[i]] @ metrics[i]]
+matrix "FlowRows" ["Suricata";"Zeek";"Snort"] [for i in 0..2 -> volume[i] @ retention[i]]
+matrix "PayRows" ["Suricata";"Zeek";"Snort"] [for i in 0..2 -> payoffs[i] @ reserve[i]]
+matrix "RiskRows" ["Suricata";"Zeek";"Snort"] risk[..2]
+matrix "RegretRows" ["Suricata";"Zeek";"Snort"] regrets[..2]
+matrix "DecisionRows" ["Suricata";"Zeek";"Snort"] decisions[..2]
+byAlt "MultiRows" multi
+byAlt "LocalRows" [for row in localResults -> [for v in row do yield v[2];yield v[3]]]
+byAlt "TriangleRows" [for r in triangles -> r @ [List.average r]]
 byAlt "FuzzyRows" fuzzy
-matrix "ControlRows" ["без G1";"без G2";"без G3";"без G4";"G1–G4"] (comparePanels @ [publishedOnly])
-matrix "LeaveRows" panelIds (experts |> List.map leaveOut)
-matrix "CompetenceRows" ["\\(c_e\\)"; "\\(T_e\\)"] [competence; List.map ties ranks]
-rows "CorrRows" panelIds [for i in experts -> [for j in experts -> cell (spearman i j)]]
-let pairNames = pairsAlt |> List.map (fun (i,j) -> alt i+", "+alt j)
-rows "PairRows" pairNames (votes |> List.map (fun v -> (v @ [List.sum v]) |> List.map ru))
-emit "KendallValue" (cell kendall)
-num "ConcessionCutoff" cutoff
-let delta s j = scenarios[s][0]-scenarios[s][j]
-let change s j = delta 0 j/(delta 0 j-delta s j)
-for s,j,suffix in [1,1,"Coverage";2,2,"Storage"] do
-    num ("Limit"+suffix) (System.Decimal.Round(change s j * 100m,2))
-    emit ("Plot"+suffix) (sprintf "(0,%s) (1,%s)" (string (float (delta 0 j))) (string (float (delta s j))))
-num "Advantage" (delta 0 1)
-num "Expected" risk[0].[1]
-printfn @"\newcommand{\ScenarioBars}{%%"
-for i in ids do
-    let y = fmt (-0.44m*decimal (i+1))
-    printfn @"\node[anchor=west,font=\footnotesize] at (0,{%s+0.135}) {%s};" y alternatives[i]
-    for s in 0..2 do
-        let color = if payoffs[i].[s] = ideal[s] then "teal" else "navy!68"
-        printfn @"\cellbar{%s}{%s}{%s}{%s}{%s}" (fmt (3.4m+3.8m*decimal s)) y (fmt payoffs[i].[s]) (payoffs[i].[s].ToString("0.0000",CultureInfo.GetCultureInfo("ru-RU"))) color
-printfn "}"
+byAlt "PriorityRows" (List.transpose scenarios)
+matrix "ControlRows" (["Все"] @ [for n in names -> "Без "+n] @ ["Без K4";"Без K7"])
+    ([baseValues] @ (List.map leaveOut experts) @ [noAlerts;greenfield])
+let diff i s = scenarios[s].[1]-scenarios[s].[i]
+for i in [0;2] do
+    let a,b=diff i 0,diff i 2
+    emit (if i=0 then "GapSur" else "GapSnort") (sprintf "(0,%s) (1,%s)" (fmt a) (fmt b))
+matrix "SavageRows" [for j in 1..7 -> math $"K_{j}"] savageMatrix
+let situationNames = ["I";"II";"III"]
+let pairLabels a b = [for n in situationNames do yield n+" "+a;yield n+" "+b]
+matrix "FrequencyRows" (pairLabels "сумма" "идеал") frequencyBySituation.Value
+matrix "CoverageRows" situationNames (bySituation singleWinners[0])
+matrix "ReserveRows" situationNames (bySituation singleWinners[1])
+let example = trials.Value |> List.find (fun t -> t.Beta=0.5m && t.A1=0.5m && t.A2=0.5m)
+byAlt "TrialRows" [for i in ids -> [example.Local[i].[2];example.Local[i].[3];flag(List.contains i admissible);example.Sum[i];example.Distance[i]]]
+let trialFirst = List.take 11 trials.Value
+matrix "AlphaRows" [for t in trialFirst -> ru t.A1] [for t in trialFirst -> [t.Sum[0];t.Sum[1];t.Distance[0];t.Distance[1]]]
+let descriptions =
+    ["Анализ системных журналов узла, ранг";"Анализ журналов приложений, ранг"
+     "Анализ сетевых пакетов, ранг";"Работа с тревогами датчика, ранг"
+     "Охват классов записей, шт."; "Объём потока, МБ/сут";"Число станций для замены агента, шт."]
+rows "NamedRows" descriptions [for j in 0..6 -> math $"K_{j+1}" :: List.map ru sourceMatrix[j]]
+matrix "RulesRows" principleLabels (List.map selected principles)
+matrix "CountRows" ["Отборы"] [ruleTotals]
+matrix "ExpandedRows" [for k in ks do for h in names -> k+" "+h] (List.concat ballots)
+matrix "OverviewRows" ["Мода";"Центр";"Мамдани"]
+    [List.map (fun (t:decimal list) -> t[1]) triangles;List.map List.average triangles;List.map List.last fuzzy]
+matrix "PairExampleRows" [for i in ids -> alt i]
+    [for i in ids -> [for k in ids -> decimal(sign(ballots[2].[0].[i]-ballots[2].[0].[k]))]]
+rows "FullRows" [for j in 1..7 -> math $"K_{j}"] (List.transpose (showActive scores))

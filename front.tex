@@ -1,0 +1,70 @@
+% Формы 1 и 2 кафедры КИБЭВС. Незаполненные даты ставятся при подписании.
+\newcommand{\institution}{%
+  {\centering
+  МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ\\
+  РОССИЙСКОЙ ФЕДЕРАЦИИ\par
+  Федеральное государственное автономное образовательное учреждение\\
+  высшего образования\par
+  «ТОМСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ СИСТЕМ\\
+  УПРАВЛЕНИЯ И РАДИОЭЛЕКТРОНИКИ» (ТУСУР)\par
+  \medskip
+  Кафедра комплексной информационной безопасности электронно-\\
+  вычислительных систем (КИБЭВС)\par}}
+\newcommand{\signdate}{\rule{0.8cm}{0.4pt}.\rule{0.8cm}{0.4pt}.\courseyear}
+\newcommand{\datefield}{«\rule{0.7cm}{0.4pt}» \rule{3cm}{0.4pt} 20\rule{0.6cm}{0.4pt}~г.}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\setstretch{1.04}\fontsize{14bp}{17bp}\selectfont
+\institution
+\vspace{2.6cm}
+{\centering
+\textbf{ВЫБОР СРЕДСТВ ОБНАРУЖЕНИЯ ВТОРЖЕНИЙ\\ДЛЯ OPENSOC}\par
+\vspace{0.9cm}
+Пояснительная записка к курсовой работе по дисциплине\par
+\coursename\par}
+\vspace{1.9cm}
+\noindent\hfill\begin{tabular}{@{}l@{\hspace{0.55cm}}l@{}}
+ & Студент гр. \studentgroup\\
+ & \rule{2.55cm}{0.4pt}\enspace\coursestudent\\
+ & \signdate\\[0.6cm]
+ & Руководитель\\
+ & \supervisorposition\\
+ \rule{2.45cm}{0.4pt} & \rule{2.55cm}{0.4pt}\enspace\supervisor\\
+ & \signdate
+\end{tabular}\par
+\vfill
+{\centering Томск \courseyear\par}
+\end{titlepage}
+\setcounter{page}{2}
+\hypersetup{pageanchor=true}
+\begingroup
+\setstretch{1.04}\fontsize{14bp}{17bp}\selectfont
+\institution
+\vspace{0.7cm}
+\noindent\hfill\begin{minipage}{7.8cm}
+Утверждаю:\par
+Зав. кафедрой КИБЭВС\par
+\rule{3.4cm}{0.4pt}\enspace\chairhead\par
+\datefield
+\end{minipage}\par
+\vspace{0.65cm}
+{\centering
+\textbf{ЗАДАНИЕ}\par
+на курсовую работу по дисциплине\par
+\coursename\par}
+\vspace{0.7cm}
+\setstretch{1.25}
+студенту \studentdative\ группы \studentgroup\ факультета безопасности.\par
+1. Тема курсовой работы: \coursetopic.\par
+2. Срок сдачи студентом законченного проекта \rule{4.1cm}{0.4pt}\par
+3. Исходные данные к проекту: 50 рабочих станций с агентом Wazuh, один сетевой сегмент, лимит 200~МБ в сутки. Сравнить шесть сочетаний Wazuh и OSSEC с Suricata, Zeek и Snort по четырём экспертным и трём количественным критериям. Использовать оценки четырёх групп из опубликованного исследования. Приложить электронные материалы на компакт-диске.\par
+7. Дата выдачи задания: \datefield\par
+\vspace{0.85cm}
+\noindent\hfill\begin{minipage}{8cm}
+Задание принял к исполнению\par
+\signdate\par
+\rule{3.4cm}{0.4pt}\,/\,\studentsign
+\end{minipage}
+\par\clearpage
+\endgroup

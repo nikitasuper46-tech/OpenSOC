@@ -2,76 +2,124 @@
 
 # Выбор средств обнаружения вторжений для OpenSOC
 
-Запускайте ячейки последовательно. Модель читает groups.csv и author.csv. Первая таблица содержит три групповых суждения из [Abdel-Basset et al., 2022, табл. 11](https://doi.org/10.3390/s22114123) и анкету автора. Четвёртая группа используется для контроля. Данные адаптированы к шкале 1–9 по таблице 1, лицензия CC BY 4.0.
+Запускайте ячейки из каталога с Model.fsx. Четыре строки G1–G4 представляют группы из [публикации Abdel-Basset и соавторов](https://doi.org/10.3390/s22114123). В provenance.csv приведены ссылки на позиции таблицы 11 и перевод термов в баллы по таблице 1. Данные адаптированы по лицензии CC BY 4.0. Сценарии нагрузки и предпочтения учебной смены заданы для расчёта.
 
 #!fsharp
 
 #load "Model.fsx"
 open Model
 
-let fmt (x:decimal) = x.ToString("0.####",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
-let show title labels columns rows =
+let fmt (x:decimal) = x.ToString("0.#######",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
+let show title labels values =
     printfn "\n%s" title
-    printfn "%-13s %s" "" (columns |> List.map (sprintf "%10s") |> String.concat " ")
-    List.iter2 (fun (name:string) values ->
-        printfn "%-13s %s" name (values |> List.map (fmt >> sprintf "%10s") |> String.concat " ")) labels rows
-let alts = ids |> List.map (fun i -> sprintf "A%d" (i+1))
-List.iter2 (printfn "%s   %s") alts alternatives
-show "Исходные оценки" names ["K1 W";"K1 O";"K2 W";"K2 O";"K3 Sur";"K3 Zeek";"K3 Sn";"K4 Sur";"K4 Zeek";"K4 Sn"] responses
-show "Нагрузка" alts ["Классы";"МБ/сут";"Замены"] (List.map raw ids)
-show "Нормированные значения" alts criteria scores
+    List.iter2 (fun (name:string) row ->
+        printfn "%-20s %s" name (String.concat "\t" (List.map fmt row))) labels values
+let methodsText = ["Равные";"Размер группы";"ЕК";"Рыков (+)";"Рыков (×)"]
+let codes = [for i in ids -> $"A{i+1}"]
+if primary then failwith "Для воспроизведения записки уберите OPENSOC_SURVEY."
+show "Классы / МБ в сутки / замены" alternatives (List.map raw ids)
+show "HLC (W O) / ALC (W O) / NPC (S Z N) / ISC (S Z N)" names responses
 
 #!markdown
 
-## Согласованность и индивидуальные предпочтения
+## Баллы и места
 
-По первым четырём признакам строим оценки каждого источника. У связанных рангов учитывается среднее место. Спирмен вычисляется как корреляция рангов.
+Три метода обновляют веса групп для каждого из четырёх признаков. Для арифметики баллов предполагаем равенство интервалов между соседними термами. Ранги рассчитываем по убыванию со средним местом внутри связок.
 
 #!fsharp
 
-show "Экспертная полезность" names alts individual
-show "Ранги" names alts ranks
-show "Близость к среднему и поправки на связи" ["c";"T"] names [competence;List.map ties ranks]
-let describe = Option.map fmt >> Option.defaultValue "н/д"
-printfn "Кендалл W = %s" (describe kendall)
-for i,j in pairs experts do
-    printfn "Спирмен %s и %s = %s" names[i] names[j] (describe (spearman i j))
-show "Предпочтения по баллам" (pairsAlt |> List.map (fun (i,j) -> alts[i]+" / "+alts[j])) names votes
-show "Сводка ранжирования" ["Сумма рангов";"Очки";"Среднее"] alts [sums;points;meanRows individual]
+for j in dimensions do
+    show $"K{j+1} • ранги A1–A6" names separate[j]
+    show "Веса групп по баллам" methodsText[2..] (List.map List.last runs[j])
+    printfn "Шагов %A" (runs[j] |> List.map (fun h -> h.Length-1))
+show "Сводные баллы A1–A6" methodsText expertValues
+show "Фиксированные шкалы A1–A6" methodsText fixedValues
+show "Веса групп по рангам" criteria[..3] competence
+show "Групповые ранги" codes joint
 
 #!markdown
 
-## Выбор при определённости и неопределённости
+## Медиана Кемени и согласованность
 
-В S1 действуют исходные веса, в S2 приоритет имеет охват журналов, в S3 — экономия места. По Сэвиджу и расстоянию до идеала оптимален минимум.
+Учитываем полные порядки с равенствами. В тесте по сетевым критериям каждая пара комплексов с одним датчиком перемещается вместе. Отсутствие дисперсии обозначено None.
 
 #!fsharp
 
-let regimes = ["S1";"S2";"S3"]
-show "Веса режимов" regimes criteria weights
-show "Сравнение" ["Базовый";"С весами c";"С нуля"] alts [baseValues;adjusted;greenfield]
-printfn "Парето — %s" (pareto |> List.map (fun i -> alts[i]) |> String.concat ", ")
-show "Выигрыши" alts regimes payoffs
-show "Сожаления" alts regimes regrets
-show "Вероятности" ["P"] regimes [probabilities]
-show "Известное состояние и риск" alts ["S3";"Ожидание";"P порога"] risk
-show "Неизвестные вероятности" alts ["Вальд";"Лаплас";"Сэвидж";"Гурвиц"] decisions
-show "Гарантии и отклонения" ["Качество";"Ресурсы";"До идеала"] alts [quality;cost;distances]
-printfn "Порог уступки — %s" (fmt cutoff)
+printfn "Число порядков %d" allOrders.Value.Length
+printfn "Минимум и порядки по группам %A" bySource.Value
+printfn "Второй этап %A" overall.Value
+for j in dimensions do
+    let rr = separate[j]
+    let w = concordance rr
+    printfn "K%d  S=%M  T=%M  W=%A" (j+1) (columnTotal rr) (List.sumBy ties rr) w
+    if w.IsSome then printfn "Достигли S / всего %A" (permutation j)
+    for a,b in pairs experts do
+        printfn "%s–%s  rho=%A  p=%A" names[a] names[b] (rho rr a b) (pairP j a b)
 
 #!markdown
 
-## Нечёткие оценки и проверка устойчивости
+## Выбор при известной нагрузке
 
-Сравним аддитивную свёртку и вывод по правилам. В конце пересчитаем базовое решение при поочерёдном исключении источников.
+В столбцах с нулевым размахом вес равен нулю. Последовательно исключаем группы, а затем проверяем влияние каждого из двух спорных признаков.
 
 #!fsharp
 
-show "Принадлежности" alts criteria members
-show "Нечёткое сравнение" alts ["Сумма";"Высокая";"Средняя";"Низкая";"Вывод"] fuzzy
-show "Без одной строки" names alts (List.map leaveOut experts)
-show "Контроль по исходным публикации и анкете автора" ["Без G1";"Без G2";"Без G3";"Без G4";"Только группы"] alts (comparePanels @ [publishedOnly])
-for s,j in [1,1;2,2] do
-    let a,b = baseValues[0]-baseValues[j],scenarios[s].[0]-scenarios[s].[j]
-    if a<>b && a*b<=0m then printfn "Равенство A1 и %s на пути к %s при доле %s %%" alts[j] regimes[s] (fmt (100m*a/(a-b)))
-printfn "Базовый выбор — %s" (winners baseValues)
+show "Нормированные признаки" codes scores
+show "Веса" ["База";"Охват";"Резерв"] weights
+show "База / охват / резерв" codes (List.transpose scenarios)
+show "Идеал / антиидеал / размах / произведение" codes metrics
+printfn "Парето %A" (List.map (fun i -> codes[i]) pareto)
+show "Влияние состава данных" (["Базовый"] @ [for n in names -> "Без "+n] @ ["Без K4";"Без K7"])
+    ([baseValues] @ List.map leaveOut experts @ [noAlerts;greenfield])
+let gap t = let a=blend 2 t in a[1]-a[2]
+printfn "Равенство A2 и A3 при t=%s" (fmt (gap 0m/(gap 0m-gap 1m)))
+
+#!markdown
+
+## Переменная нагрузка
+
+Коэффициент 1, 2 или 3 применяется только к сетевым записям. Сначала сравнивается полнота архива, затем задача решается по пяти показателям с ограничением на полноту.
+
+#!fsharp
+
+show "Объём до ограничения" codes volume
+show "Сохраняемая доля сети" codes retention
+show "Полнота" codes payoffs
+show "Ожидание / СКО / вероятность порога / модальный исход" codes risk
+show "Вальд / Сэвидж / Гурвиц / Ходжес–Леман" codes decisions
+show "Два уровня, до ограничения" codes multi
+show "Ожидание / минимум / полусумма, после отбора" (List.map (fun i -> codes[i]) admissible) (List.map (fun i -> multi[i]) admissible)
+
+#!markdown
+
+## Нечёткие оценки
+
+Для каждого варианта вычисляются три вершины и центр тяжести. Система Мамдани по тем же нормированным показателям использует отдельные входы для возможностей анализа и экономии ресурсов.
+
+#!fsharp
+
+show "Левая / мода / правая / центр" codes [for t in triangles -> t @ [List.average t]]
+show "q / r / низкий / средний / высокий / центр" codes fuzzy
+printfn "Лидер по сумме %s, по Мамдани %s" (winners baseValues) (winners (List.map List.last fuzzy))
+
+#!markdown
+
+## Сводка выбора и расчёт на сетке
+
+Три ситуации задаются весом критерия Гурвица. У границ 0 и 1 варьируется только один действующий параметр. Внутри интервала варьируются все три. В обоих методах допускаются только варианты с гарантированной полнотой не ниже 4/6.
+
+#!fsharp
+
+show "Исходная матрица" criteria sourceMatrix
+show "Обращение показателей" criteria savageMatrix
+show "Множества решений по правилам" principleLabels (List.map selected principles)
+show "Число выборов по восьми различающим правилам" ["Всего"] [ruleTotals]
+let labels = [for s in ["I";"II";"III"] do yield s+" сумма";yield s+" идеал"]
+show "Частоты по ситуациям" labels frequencyBySituation.Value
+let point = trial (3,0.5m,0.5m,0.5m)
+show "Срез при трёх параметрах 0,5. Полнота, резерв, допуск, сумма, расстояние" codes
+     [for i in ids -> [point.Local[i].[2];point.Local[i].[3];flag(List.contains i admissible);point.Sum[i];point.Distance[i]]]
+for point in trials.Value do
+    if point.BySum <> point.ByIdeal then
+        printfn "Разные решения при β=%M, α1=%M, α2=%M" point.Beta point.A1 point.A2
+        show "Сумма и расстояние" codes (List.transpose [point.Sum;point.Distance])
