@@ -8,6 +8,8 @@
 /.latex-build.*/
 /results.tex
 *.aux
+*.bcf
+*.run.xml
 *.log
 *.nav
 *.out

@@ -1,0 +1,14 @@
+% Biber передаёт поля, а оформление выполняет biblatex. Для переноса в Word
+% печатаем те же записи без переносов строк с номером и ключом для сверки.
+\documentclass{article}
+\usepackage{preamble}
+\input{bibliography.tex}
+\geometry{paperwidth=140cm,paperheight=40cm,margin=1cm}
+\pagestyle{empty}
+\defbibenvironment{export}
+  {\list{}{\leftmargin=0pt}\raggedright\urlstyle{same}}
+  {\endlist}
+  {\item\thefield{labelnumber}:\thefield{entrykey}\quad}
+\begin{document}
+\printbibliography[heading=none,env=export]
+\end{document}

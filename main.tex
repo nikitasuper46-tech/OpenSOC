@@ -1,6 +1,7 @@
 % !TeX program = lualatex
 \documentclass[a4paper,14pt]{extarticle}
 \usepackage{preamble}
+\input{bibliography.tex}
 \usepackage{lastpage}
 % extarticle задаёт 14,4 pt. В записке нужен кегль 14 пунктов Word.
 \AtBeginDocument{\fontsize{14bp}{16.7bp}\selectfont}
@@ -24,23 +25,6 @@
 \newcommand{\structuralheading}[1]{\clearpage\reportsection{#1}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\makeatletter
-\renewcommand{\@biblabel}[1]{#1.}
-\makeatother
-% ОС ТУСУР 4.10.4. С каждой новой записи отступает только первая строка.
-\renewenvironment{thebibliography}[1]{%
-  \section*{\refname}\phantomsection\addcontentsline{toc}{section}{\refname}%
-  \list{\arabic{enumiv}.}{\usecounter{enumiv}\leftmargin=0pt
-    \labelwidth=0pt\labelsep=0pt\itemindent=0pt
-    \itemsep=0pt\parsep=0pt\topsep=0pt
-    \renewcommand{\makelabel}[1]{\hspace{1.25cm}##1\hspace{0.4em}}}%
-  \sloppy\interlinepenalty=10000\urlstyle{same}\Urlmuskip=0mu%
-}{\endlist}
-\newcommand{\BibDash}{\ignorespaces}
-% Адрес можно переносить по пути, но протокол и домен остаются вместе.
-\newcommand{\BibUrl}[1]{\href{#1}{\expandafter\printwebaddress\detokenize{#1}\endaddress}}
-\def\printwebaddress#1://#2/#3\endaddress{\mbox{#1://#2/}\allowbreak\nolinkurl{#3}}
-\renewcommand{\UrlBreaks}{\do\/\do\.\do\-\do\_\do\?\do\&\do\=}
 
 \newcommand{\widegrid}[5]{{\renewcommand{\firstcol}{4.65cm}\grid{#1}{#2}{#3}{#4}{#5}}}
 \newcommand{\firstcol}{2.5cm}
@@ -543,11 +527,10 @@ legend pos=south west,legend cell align=left]
 Для пилота подготовлены контрольные примеры и условия приёмки. Необходимо измерить размер сообщений, долю потерянных записей и число случаев, в которых аналитик верно установил узел. Качество обнаружения вторжений по имеющимся групповым оценкам и объёму журналов установить нельзя. Электронные материалы перечислены в приложении~\hyperref[app:disc]{А}.
 
 \clearpage
-\bibliographystyle{tusur-gost}
-\bibliography{references}
+\printbibliography
 
 \reportappendix[обязательное]{А}{Компакт-диск}\label{app:disc}
-На компакт-диске размещены пояснительная записка в форматах PDF, DOCX и DOC, исходные файлы LaTeX и база BibTeX, расчётная книга Excel, программы на F\#, исходные оценки в формате CSV и бланк анкеты.
+На компакт-диске размещены пояснительная записка в форматах PDF, DOCX и DOC, исходные файлы LaTeX и база источников BibLaTeX, расчётная книга Excel, программы на F\#, исходные оценки в формате CSV и бланк анкеты.
 
 \discenvelope
 

@@ -1,5 +1,6 @@
 DOTNET ?= dotnet
 LATEX = lualatex
+BIBER ?= biber
 FLAGS = -interaction=nonstopmode -halt-on-error -file-line-error
 
 .PHONY: all documents report excel survey-results check disc doc
@@ -26,12 +27,15 @@ report:
 	export TEXINPUTS="$$build:$${TEXINPUTS:-}"; \
 	export TEXMFCACHE="$$build:$${TEXMFCACHE:-$$(kpsewhich -var-value=TEXMFCACHE)}"; \
 	export BIBINPUTS="$(CURDIR):$${BIBINPUTS:-}"; \
-	$(DOTNET) fsi --nologo --exec gost.fsx "$$build"; \
 	$(LATEX) $(FLAGS) -output-directory="$$build" main.tex; \
-	(cd "$$build" && bibtex main); \
+	$(BIBER) --input-directory "$$build" --output-directory "$$build" main; \
 	$(LATEX) $(FLAGS) -output-directory="$$build" main.tex; \
 	$(LATEX) $(FLAGS) -output-directory="$$build" main.tex; \
-	if grep -E 'undefined references|undefined citations|Overfull|Missing character' "$$build/main.log"; then exit 1; fi; \
+	cp "$$build/main.bbl" "$$build/word-references.bbl"; \
+	$(LATEX) $(FLAGS) -output-directory="$$build" word-references.tex; \
+	$(LATEX) $(FLAGS) -output-directory="$$build" word-references.tex; \
+	if grep -E 'undefined references|undefined citations|Overfull|Missing character|Please .*run Biber|Empty bibliography' "$$build/main.log" "$$build/word-references.log"; then exit 1; fi; \
+	pdftotext -layout -nopgbrk -enc UTF-8 "$$build/word-references.pdf" "$$build/word-references.txt"; \
 	$(DOTNET) fsi --nologo --exec word.fsx "$$build"; \
 	mv "$$build/main.pdf" OpenSOC.pdf; \
 	mv "$$build/OpenSOC.docx" generated_OpenSOC.docx
@@ -43,8 +47,8 @@ doc: generated_OpenSOC.docx
 disc:
 	genisoimage -quiet -input-charset utf-8 -J -joliet-long -R -V OPENSOC -o OpenSOC.iso \
 		OpenSOC.pdf generated_OpenSOC.docx generated_OpenSOC.doc Расчёты.xlsx Расчёты.dib Survey.pdf \
-		main.tex front.tex preamble.sty survey.tex defense.tex references.bib \
-		Makefile gost.fsx word.fsx word-template.docx Model.fsx calculate.fsx export-excel.fsx \
+		main.tex front.tex preamble.sty survey.tex defense.tex references.bib bibliography.tex word-references.tex \
+		Makefile word.fsx word-template.docx Model.fsx calculate.fsx export-excel.fsx \
 		check.fsx verify.fsx groups.csv provenance.csv survey-template.csv Survey.fsx README.md Defense.pdf .gitignore
 
 .PHONY: survey

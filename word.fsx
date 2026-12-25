@@ -1,4 +1,4 @@
-// Сборка редактируемой записки из LaTeX, результатов F# и библиографии BibTeX.
+// Сборка редактируемой записки из LaTeX, результатов F# и библиографии biblatex-gost.
 open System
 open System.IO
 open System.IO.Compression
@@ -24,7 +24,11 @@ let between (a:string) (b:string) (s:string) =
     s[i+a.Length..j-1]
 let pairs pattern s = matches pattern s |> Seq.map (fun m -> group m 1, group m 2) |> dict
 let refs = pairs @"\\newlabel\{([^}]+)\}\{\{([^}]*)\}" aux
-let cites = pairs @"\\bibcite\{([^}]+)\}\{(\d+)\}" aux
+// ОС ТУСУР 4.10.4. Сортировка sorting=none сохраняет порядок первых ссылок.
+let citeOrder =
+    matches @"\\abx@aux@cite\{0\}\{([^}]+)\}" aux
+    |> Seq.map (fun m -> group m 1) |> Seq.distinct |> Seq.toArray
+let cites = citeOrder |> Array.mapi (fun i key -> key, string (i+1)) |> dict
 let constants = pairs @"(?m)\\(?:re)?newcommand\{\\(\w+)\}\{([^\n]+)\}$" (read "preamble.sty"+"\n"+front+"\n"+source+"\n"+results)
 let data = pairs @"\\newcommand\{\\(\w+Rows)\}\{%(.*?)\n\}" results
 let expand (m:Match) = constants[group m 1]
@@ -39,7 +43,7 @@ let firstMentions =
 if appendices<>firstMentions then failwith "Проверьте обозначения приложений и порядок ссылок на них"
 let pageHeads = matches @"\\clearpage\s*\\subsection\{([^}]+)\}" raw |> Seq.map (fun m -> group m 1) |> Set.ofSeq
 let citation m =
-    let keys = (group m 2).Split(',') |> Array.map (fun k -> cites[k])
+    let keys = (group m 2).Split(',',StringSplitOptions.TrimEntries) |> Array.map (fun k -> cites[k])
     let suffix = if group m 1="" then "" else ", "+group m 1
     "["+String.concat ", " keys+suffix+"]"
 let body =
@@ -77,34 +81,36 @@ let table title key (lines:string[]) =
     blocks.Add(Table("Таблица "+refs[key]+" – "+title,key,rows))
 let bibliography () =
     chapter "Список использованных источников"
-    // ОС ТУСУР 4.10.4. Сверяем первый вызов \cite, порядок записей BibTeX и номера в PDF.
-    let order =
-        matches @"\\citation\{([^}]+)\}" aux
-        |> Seq.collect (fun m -> (group m 1).Split(',',StringSplitOptions.TrimEntries))
-        |> Seq.distinct |> Seq.toArray
-    let entries = matches @"\\bibitem\{(.*?)\}\s*(.*?)(?=\\bibitem|\\end\{thebibliography\})" bbl |> Seq.toArray
-    if order <> Array.map (fun m -> group m 1) entries then
-        failwith "Порядок записей BibTeX не совпадает с порядком первого упоминания источников"
-    for i,m in Array.indexed entries do
-        let key = group m 1
-        if cites[key] <> string (i+1) then failwith $"Нарушена нумерация источников у {key}"
-        let entry =
-            group m 2 |> replace @"\\selectlanguageifdefined\{.*?\}|\\newblock|\\BibDash" ""
-            |> replace @"\\BibUrl\{([^}]+)\}" @"\url{$1}"
-            |> replace @"\\BibEmph\{(.*?)\}" "$1"
-            // Сохраняем адрес и подпись \href{адрес}{подпись} для ссылок DOI.
-            |> replace @"(?<!\})\{([^{}:/]+)\}" "$1" |> trim
-        if entry.Contains(@"\url{") then
-            let date = Regex.Match(entry,@"URL: \\url\{https?://[^}]+\} \(дата обращения: ([^)]+)\)")
-            let valid,_ = DateTime.TryParseExact(date.Groups[1].Value, "dd.MM.yyyy",
-                                                Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None)
-            if not valid then failwith $"Проверьте адрес и дату обращения к источнику {key}"
-        blocks.Add(Bibliography(cites[key]+". "+entry.Replace("--","–").Replace(" URL: "," URL:\u00a0")))
+    // Export из word-references.tex содержит одну строку на источник.
+    // Проверяем номера и ключи, а адреса ссылок берём непосредственно у Biber.
+    let fields = pairs @"\\entry\{([^}]+)\}(.*?)\\endentry" bbl
+    let lines = File.ReadAllLines(file "word-references.txt") |> Array.filter (String.IsNullOrWhiteSpace >> not)
+    if lines.Length<>citeOrder.Length || fields.Count<>lines.Length || lines.Length=0 then
+        failwith "Число записей Biber, ссылок в тексте и строк библиографии Word должно совпадать"
+    for i,line in Array.indexed lines do
+        let key = citeOrder[i]
+        let prefix = cites[key]+":"+key+" "
+        let row = trim line
+        if not (row.StartsWith(prefix,StringComparison.Ordinal)) then
+            failwith $"Нарушена нумерация или порядок источников у {key}"
+        let mutable entry = row[prefix.Length..]
+        for link in matches @"\\verb\{(url|doi)\}\s*\\verb ([^\n]+)" fields[key] do
+            let address = group link 2
+            if not (entry.Contains address) then failwith $"В библиографии искажён адрес источника {key}"
+            if group link 1="url" then
+                let date = Regex.Match(entry,@"\(дата обращения: ([^)]+)\)")
+                let valid,_ = DateTime.TryParseExact(group date 1, "dd.MM.yyyy",
+                                                    Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None)
+                if not valid then failwith $"Проверьте дату обращения к источнику {key}"
+                entry <- entry.Replace(address,@"\url{"+address+"}")
+            else
+                entry <- entry.Replace(address,@"\href{https://doi.org/"+address+"}{"+address+"}")
+        blocks.Add(Bibliography(cites[key]+". "+entry.Replace(" URL: "," URL:\u00a0")))
 let parse () =
     let pattern =
         @"\\begin\{(reportplot|reporttable|formulanotation|equation|align)\}.*?\\end\{\1\}"+
         @"|\\grid\{.*?\}\{\\\w+Rows\}|\\(?:section\*|subsection|chapterheading|structuralheading)\{[^}]+\}"+
-        @"|\\reportappendix(?:\[.*?\])?\{.\}\{[^}]+\}|\\discenvelope|\\tableofcontents|\\bibliographystyle.*?\\bibliography\{references\}"
+        @"|\\reportappendix(?:\[.*?\])?\{.\}\{[^}]+\}|\\discenvelope|\\tableofcontents|\\printbibliography"
     let paragraphs s =
         for line in Regex.Split(s,@"\n\s*\n") do
             if not (String.IsNullOrWhiteSpace line) then blocks.Add(Paragraph(trim line))
@@ -151,7 +157,7 @@ let parse () =
             heading (String.concat " " parts) 1 (String.concat "\n" parts)
         | _ when t.StartsWith(@"\tableofcontents") -> blocks.Add Contents
         | _ when t= @"\discenvelope" -> blocks.Add DiscEnvelope
-        | _ when t.StartsWith(@"\bibliographystyle") -> bibliography()
+        | _ when t= @"\printbibliography" -> bibliography()
         | _ ->
             let g = fields @"\\grid\{(.+?)\}\{(.+?)\}\{\d+\}\s*\{(.*?)\}\{\\(\w+Rows)\}"
             let header = sub @"\\(six|seven|four)\b" expand (g 3)
@@ -195,7 +201,7 @@ let equations =
     if nodes.Length<>keys.Length then failwith $"Формул {keys.Length}, преобразовано в Word {nodes.Length}"
     Array.zip keys nodes |> dict
 let renderPlots () =
-    let top = source[..source.IndexOf(@"\begin{document}")-1]
+    let top = source[..source.IndexOf(@"\begin{document}")-1].Replace(@"\input{bibliography.tex}","")
     let figures = plots |> Seq.map (fun t -> "\\begin{preview}\n"+t+"\\end{preview}\n") |> String.concat "\n"
     File.WriteAllText(file "plots.tex",top+ @"\usepackage[active,tightpage]{preview}
 \setlength{\PreviewBorder}{2bp}

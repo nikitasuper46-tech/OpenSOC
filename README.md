@@ -44,20 +44,24 @@
 
 Пункты 4.10 и 5.8.3 [ОС ТУСУР 01-2021](https://ui.tusur.ru/uploads/other/30ef-ad07-%D0%9E%D0%A1%20%D0%A2%D0%A3%D0%A1%D0%A3%D0%A0%2001-2021%20%281%29.pdf#page=20) отсылают к [ГОСТ Р 7.0.5–2008](https://protect.gost.ru/gost/details/2eef7820-44bc-49a4-bf1f-fe51c54039dc). Примеры ссылок приведены в приложении Д стандарта вуза на с. 45–47.
 
-Данные хранятся в [references.bib](references.bib). Для BibTeX нужен пакет [gost](https://ctan.org/tex-archive/bibliography/bibtex/contrib/gost?lang=en) со стилем `ugost2008.bst`. Проверить установку можно командой `kpsewhich ugost2008.bst`. При сборке [gost.fsx](gost.fsx) создаёт во временной папке вариант стиля `tusur-gost.bst` с оформлением инициалов, сведений об авторах и выходных данных по образцам ТУСУР. Установленный стиль остаётся без изменений.
+Данные хранятся в [references.bib](references.bib). [Biber](https://ctan.org/pkg/biber) обрабатывает записи в порядке первого упоминания. Для оформления используется пакет [biblatex-gost](https://ctan.org/pkg/biblatex-gost) со стилем `gost-numeric`. В [bibliography.tex](bibliography.tex) заданы отступы, разделители, вывод номера статьи, DOI и дат обращения по образцам ТУСУР.
 
-Команда `make report` собирает PDF и DOCX из одной библиографии BibTeX. [word.fsx](word.fsx) сверяет нумерацию и порядок записей с первыми упоминаниями в тексте и проверяет формат дат обращения к сетевым источникам. Для обновления DOC после этого выполните `make doc`.
+Даты обращения записаны в поле `urldate` в формате ГГГГ-ММ-ДД и выводятся как ДД.ММ.ГГГГ. Для 13 сетевых источников в базе не задан год публикации. При дополнительной проверке `--validate-datamodel` Biber сообщает об отсутствии поля `date` или `year` для этих записей. Даты обращения хранятся отдельно. Годы учебных презентаций определены по метаданным файлов и приводятся в квадратных скобках.
+
+Команда `make report` формирует PDF и DOCX. Для переноса записей в Word [word-references.tex](word-references.tex) печатает ту же библиографию из `main.bbl` по одной записи на строку во временный PDF. [word.fsx](word.fsx) сверяет ключи и номера с порядком цитирования, проверяет даты обращения и восстанавливает ссылки на сайты и DOI в редактируемых абзацах. Для обновления DOC после этого выполните `make doc`.
 
 ## Сборка
 
-Команды выполняются в каталоге проекта. Нужны .NET с F# Interactive, LuaLaTeX, BibTeX со стилем ugost2008, шрифты Times New Roman и Arial, Pandoc и pdftoppm. Для старого формата Word используется LibreOffice, для образа диска нужен genisoimage.
+Команды выполняются в каталоге проекта. Нужны .NET с F# Interactive, LuaLaTeX, пакеты biblatex, biblatex-gost, logreq, csquotes и xpatch, совместимая версия Biber, шрифты Times New Roman и Arial, Pandoc, pdftotext и pdftoppm. Для старого формата Word используется LibreOffice, для образа диска нужен genisoimage.
+
+Сборка проверена с biblatex 3.23, biblatex-gost 1.25 и Biber 2.24. Проверить наличие стиля и версию Biber можно командами `kpsewhich gost-numeric.bbx` и `biber --version`.
 
     make verify
     make all
     make doc
     make disc
 
-- Model.fsx читает groups.csv. Скрипт calculate.fsx формирует таблицы LaTeX. В файлах main.tex и front.tex находятся записка и формы кафедры. Библиографию из references.bib собирают BibTeX и gost.fsx. Редактируемые таблицы и формулы Word создаёт word.fsx с помощью Pandoc. В word-template.docx заданы поля страницы, колонтитул и стили Word.
+- Model.fsx читает groups.csv. Скрипт calculate.fsx формирует таблицы LaTeX. В файлах main.tex и front.tex находятся записка и формы кафедры. Редактируемые таблицы и формулы Word создаёт word.fsx с помощью Pandoc. В word-template.docx заданы поля страницы, колонтитул и стили Word.
 - Команда make verify запускает check.fsx, создаёт Расчёты.xlsx и проверяет 88 152 числовых значения независимым расчётом verify.fsx из CSV. В файле Расчёты.dib те же методы можно выполнить последовательно в интерактивном блокноте F#. Команда make published сохранена для формирования второй копии книги Группы.xlsx.
 - В OpenSOC.iso включены записка, программы, исходные данные, книга, слайды и пустой бланк. Место для вклейки конверта 135 × 135 мм находится в обязательном приложении А.
 

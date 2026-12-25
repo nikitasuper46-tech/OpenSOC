@@ -1,0 +1,35 @@
+% ОС ТУСУР 01-2021, пп. 4.10, 5.8.3 и приложение Д.
+\usepackage{csquotes}
+\usepackage{xpatch}
+\usepackage[backend=biber,style=gost-numeric,sorting=none,blockpunct=space,
+            autolang=other,giveninits=true,maxbibnames=3,minbibnames=1]{biblatex}
+\addbibresource{references.bib}
+% Сохраняем кегль основного текста (14 bp вместо 14,4 pt у extarticle).
+\renewcommand*{\bibfont}{\normalfont}
+\renewcommand*{\multicitedelim}{\addcomma\space}
+\renewcommand*{\bibinitdelim}{}
+\renewcommand*{\addcolondelim}{\addcolon\space}
+\renewcommand*{\mkgostheading}[1]{#1}
+\DefineBibliographyExtras{russian}{\protected\def\bibrangedash{\textendash\penalty\hyphenpenalty}}
+\DeclareFieldFormat{urldate}{\mkbibparens{\biblstring{urlseen}\addcolon\space#1}}
+\DeclareFieldFormat{pagetotal}{#1\addnbspace\bibstring{pages}}
+% В электронном журнале вместо диапазона страниц может быть номер статьи.
+\DeclareFieldFormat{eid}{Art\adddot\addnbspace#1}
+\xapptobibmacro{jour:volume+parts+issuetitle}
+  {\newunit\newblock\printfield{eid}}{}
+  {\PackageError{OpenSOC}{Cannot add article ID to biblatex-gost}{Check the journal driver}}
+\DeclareFieldFormat{doi}{DOI\addcolon\space\href{https://doi.org/#1}{\mbox{\nolinkurl{#1}}}}
+\DeclareFieldFormat{url}{URL\addcolon\space\href{#1}{\expandafter\printwebaddress\detokenize{#1}\endaddress}}
+\def\printwebaddress#1://#2/#3\endaddress{\mbox{#1://#2/}\allowbreak\nolinkurl{#3}}
+\renewcommand{\UrlBreaks}{\do\/\do\.\do\-\do\_\do\?\do\&\do\=}
+\defbibheading{bibliography}[Список использованных источников]{%
+  \section*{#1}\phantomsection\addcontentsline{toc}{section}{#1}}
+% Номер с точкой находится на первой строке с абзацным отступом.
+\defbibenvironment{bibliography}
+  {\list{\printtext[labelnumberwidth]{\printfield{labelnumber}}}
+    {\leftmargin=0pt\labelwidth=0pt\labelsep=0pt\itemindent=0pt
+     \itemsep=0pt\parsep=0pt\topsep=0pt
+     \renewcommand{\makelabel}[1]{\hspace{1.25cm}##1\hspace{0.4em}}}%
+   \sloppy\interlinepenalty=10000\urlstyle{same}\Urlmuskip=0mu}
+  {\endlist}
+  {\item}
