@@ -39,18 +39,26 @@
 }
 \renewcommand{\cfttoctitlefont}{\normalfont\bfseries\hfill}
 \renewcommand{\cftaftertoctitle}{\hfill}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{17bp}
 \renewcommand{\cftsecfont}{\normalfont}
 \renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\cftdotsep}{0.3}
 \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
 \setcounter{tocdepth}{2}
-\setlength{\cftbeforesecskip}{2pt}
-\setlength{\cftsubsecindent}{1.8em}
+\setlength{\cftbeforesecskip}{0pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\setlength{\cftsubsecindent}{3.5mm}
 \renewcommand{\cftsubsecfont}{\normalfont}
 \renewcommand{\cftsubsecpagefont}{\normalfont}
-\cftsetpnumwidth{2em}
-\cftsetrmarg{3em}
-\setlength{\cftsecnumwidth}{1.8em}
-\setlength{\cftsubsecnumwidth}{2.6em}
+\cftsetpnumwidth{1.25em}
+\cftsetrmarg{1.6em}
+% ОС ТУСУР, приложение Г. Между номером и заголовком оставляем один пробел.
+\AtBeginDocument{%
+  \settowidth{\cftsecnumwidth}{1\ }%
+  \settowidth{\cftsubsecnumwidth}{1.1\ }%
+}
 \counterwithin{figure}{section}
 \counterwithin{table}{section}
 \numberwithin{equation}{section}
@@ -118,7 +126,7 @@
 }
 \newcommand{\reportappendix}[3][справочное]{%
   \clearpage
-  \section*{Приложение~#2\\{\normalfont(#1)}\\#3}%
+  \section*{Приложение~#2\\(#1)\\#3}%
   \phantomsection\addcontentsline{toc}{section}{Приложение~#2 (#1) #3}%
   \setcounter{table}{0}\setcounter{figure}{0}%
   \renewcommand{\thetable}{#2.\arabic{table}}%
@@ -126,6 +134,10 @@
   \renewcommand{\theHtable}{appendix.#2.\arabic{table}}%
   \renewcommand{\theHfigure}{appendix.#2.\arabic{figure}}%
 }
+\newcommand{\discenvelope}{%
+  \vspace{1.1cm}
+  {\centering\setlength{\fboxrule}{0.4pt}\setlength{\fboxsep}{0pt}%
+  \fbox{\parbox[c][135mm][c]{135mm}{\centering Место для вклейки конверта с диском}}\par}}
 % Внутри выравнивания после завершающей линейки не должно быть токенов строки.
 \makeatletter
 \newcommand{\reportrows}[1]{\@@input #1 }

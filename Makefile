@@ -34,15 +34,15 @@ report:
 	if grep -E 'undefined references|undefined citations|Overfull|Missing character' "$$build/main.log"; then exit 1; fi; \
 	$(DOTNET) fsi --nologo --exec word.fsx "$$build"; \
 	mv "$$build/main.pdf" OpenSOC.pdf; \
-	mv "$$build/OpenSOC.docx" OpenSOC.docx
+	mv "$$build/OpenSOC.docx" generated_OpenSOC.docx
 
 OFFICE ?= libreoffice
-doc: OpenSOC.docx
-	$(OFFICE) --headless --convert-to "doc:MS Word 97" OpenSOC.docx
+doc: generated_OpenSOC.docx
+	$(OFFICE) --headless --convert-to "doc:MS Word 97" "$<"
 
 disc:
 	genisoimage -quiet -input-charset utf-8 -J -joliet-long -R -V OPENSOC -o OpenSOC.iso \
-		OpenSOC.pdf OpenSOC.docx $(wildcard OpenSOC.doc) Расчёты.xlsx Расчёты.dib Survey.pdf \
+		OpenSOC.pdf generated_OpenSOC.docx generated_OpenSOC.doc Расчёты.xlsx Расчёты.dib Survey.pdf \
 		main.tex front.tex preamble.sty survey.tex defense.tex references.bib \
 		Makefile gost.fsx word.fsx word-template.docx Model.fsx calculate.fsx export-excel.fsx \
 		check.fsx verify.fsx groups.csv provenance.csv survey-template.csv Survey.fsx README.md Defense.pdf .gitignore

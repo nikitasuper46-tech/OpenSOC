@@ -1,8 +1,8 @@
 % Формы 1 и 2 кафедры КИБЭВС. Незаполненные даты ставятся при подписании.
-\newcommand{\institution}{%
+\newcommand{\ministry}{Министерство науки и высшего образования Российской~Федерации}
+\newcommand{\institution}[1]{%
   {\centering
-  МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ\\
-  РОССИЙСКОЙ ФЕДЕРАЦИИ\par
+  #1\par
   Федеральное государственное автономное образовательное учреждение\\
   высшего образования\par
   «ТОМСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ СИСТЕМ\\
@@ -16,12 +16,13 @@
 \begin{titlepage}
 \thispagestyle{empty}
 \setstretch{1.04}\fontsize{14bp}{17bp}\selectfont
-\institution
+\institution{\ministry}
 \vspace{2.6cm}
 {\centering
 \textbf{ВЫБОР СРЕДСТВ ОБНАРУЖЕНИЯ ВТОРЖЕНИЙ\\ДЛЯ OPENSOC}\par
 \vspace{0.9cm}
-Пояснительная записка к курсовой работе по дисциплине\par
+Курсовая работа\par
+по дисциплине\par
 \coursename\par}
 \vspace{1.9cm}
 \noindent\hfill\begin{tabular}{@{}l@{\hspace{0.55cm}}l@{}}
@@ -40,7 +41,7 @@
 \hypersetup{pageanchor=true}
 \begingroup
 \setstretch{1.04}\fontsize{14bp}{17bp}\selectfont
-\institution
+\institution{\MakeUppercase{\ministry}}
 \vspace{0.7cm}
 \noindent\hfill\begin{minipage}{7.8cm}
 Утверждаю:\par

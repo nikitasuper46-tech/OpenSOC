@@ -25,10 +25,18 @@ let between (a:string) (b:string) (s:string) =
 let pairs pattern s = matches pattern s |> Seq.map (fun m -> group m 1, group m 2) |> dict
 let refs = pairs @"\\newlabel\{([^}]+)\}\{\{([^}]*)\}" aux
 let cites = pairs @"\\bibcite\{([^}]+)\}\{(\d+)\}" aux
-let constants = pairs @"(?m)\\(?:re)?newcommand\{\\(\w+)\}\{([^\n]+)\}$" (read "preamble.sty"+"\n"+source+"\n"+results)
+let constants = pairs @"(?m)\\(?:re)?newcommand\{\\(\w+)\}\{([^\n]+)\}$" (read "preamble.sty"+"\n"+front+"\n"+source+"\n"+results)
 let data = pairs @"\\newcommand\{\\(\w+Rows)\}\{%(.*?)\n\}" results
 let expand (m:Match) = constants[group m 1]
-let raw = (between @"\input{front.tex}" @"\vspace{1.1cm}" source).Replace(@"\widegrid",@"\grid")
+let raw = (between @"\input{front.tex}" @"\end{document}" source).Replace(@"\widegrid",@"\grid")
+// Пункт 4.11.2 ОС ТУСУР. Проверяем буквы и порядок первых ссылок до сборки Word.
+let appendixLinks = @"\\hyperref\[app:(\w+)\]\{(.)\}"
+let appendices =
+    matches @"\\reportappendix(?:\[.*?\])?\{(.)\}\{[^}]+\}\\label\{app:(\w+)\}" raw
+    |> Seq.map (fun m -> group m 2,group m 1) |> Seq.toList
+let firstMentions =
+    matches appendixLinks raw |> Seq.map (fun m -> group m 1,group m 2) |> Seq.distinct |> Seq.toList
+if appendices<>firstMentions then failwith "Проверьте обозначения приложений и порядок ссылок на них"
 let pageHeads = matches @"\\clearpage\s*\\subsection\{([^}]+)\}" raw |> Seq.map (fun m -> group m 1) |> Set.ofSeq
 let citation m =
     let keys = (group m 2).Split(',') |> Array.map (fun k -> cites[k])
@@ -37,7 +45,6 @@ let citation m =
 let body =
     (replace @"\\clearpage\s*(?=[А-ЯЁ])" "\n\nPAGESTART " raw).Replace("%\n","").Replace(@"\clearpage","").Replace(@"\pageref*{LastPage}","NUMPAGES")
     |> replace @"\\(?:begin|end)\{otherlanguage\}(?:\{english\})?|\\label\{(?:sec|app|eq):\w+\}" ""
-    |> replace @"\\hyperref\[.*?\]\{(.)\}" "$1"
     |> sub @"\\eqref\{(.*?)\}" (fun m -> "("+refs[group m 1]+")")
     |> sub @"\\ref\{(.*?)\}" (fun m -> refs[group m 1])
     |> sub @"\\cite(?:\[(.*?)\])?\{(.*?)\}" citation
@@ -51,6 +58,7 @@ type Block =
     | Table of string * string * (string*int)[][]
     | Figure of string * int
     | Contents
+    | DiscEnvelope
 let blocks = ResizeArray<Block>()
 let headings = ResizeArray<string*int*string>()
 let plots = ResizeArray<string>()
@@ -69,19 +77,34 @@ let table title key (lines:string[]) =
     blocks.Add(Table("Таблица "+refs[key]+" – "+title,key,rows))
 let bibliography () =
     chapter "Список использованных источников"
-    for m in matches @"\\bibitem\{(.*?)\}\s*(.*?)(?=\\bibitem|\\end\{thebibliography\})" bbl do
+    // ОС ТУСУР 4.10.4. Сверяем первый вызов \cite, порядок записей BibTeX и номера в PDF.
+    let order =
+        matches @"\\citation\{([^}]+)\}" aux
+        |> Seq.collect (fun m -> (group m 1).Split(',',StringSplitOptions.TrimEntries))
+        |> Seq.distinct |> Seq.toArray
+    let entries = matches @"\\bibitem\{(.*?)\}\s*(.*?)(?=\\bibitem|\\end\{thebibliography\})" bbl |> Seq.toArray
+    if order <> Array.map (fun m -> group m 1) entries then
+        failwith "Порядок записей BibTeX не совпадает с порядком первого упоминания источников"
+    for i,m in Array.indexed entries do
+        let key = group m 1
+        if cites[key] <> string (i+1) then failwith $"Нарушена нумерация источников у {key}"
         let entry =
             group m 2 |> replace @"\\selectlanguageifdefined\{.*?\}|\\newblock|\\BibDash" ""
             |> replace @"\\BibUrl\{([^}]+)\}" @"\url{$1}"
             |> replace @"\\BibEmph\{(.*?)\}" "$1"
-            |> replace @"\\href\{.*?\}\{([^{}]+)\}" "$1"
-            |> replace @"\{([^{}:/]+)\}" "$1" |> trim
-        blocks.Add(Bibliography(cites[group m 1]+". "+entry.Replace("--","–").Replace(" URL: "," URL:\u00a0")))
+            // Сохраняем адрес и подпись \href{адрес}{подпись} для ссылок DOI.
+            |> replace @"(?<!\})\{([^{}:/]+)\}" "$1" |> trim
+        if entry.Contains(@"\url{") then
+            let date = Regex.Match(entry,@"URL: \\url\{https?://[^}]+\} \(дата обращения: ([^)]+)\)")
+            let valid,_ = DateTime.TryParseExact(date.Groups[1].Value, "dd.MM.yyyy",
+                                                Globalization.CultureInfo.InvariantCulture, Globalization.DateTimeStyles.None)
+            if not valid then failwith $"Проверьте адрес и дату обращения к источнику {key}"
+        blocks.Add(Bibliography(cites[key]+". "+entry.Replace("--","–").Replace(" URL: "," URL:\u00a0")))
 let parse () =
     let pattern =
         @"\\begin\{(reportplot|reporttable|formulanotation|equation|align)\}.*?\\end\{\1\}"+
         @"|\\grid\{.*?\}\{\\\w+Rows\}|\\(?:section\*|subsection|chapterheading|structuralheading)\{[^}]+\}"+
-        @"|\\reportappendix(?:\[.*?\])?\{.\}\{[^}]+\}|\\tableofcontents|\\bibliographystyle.*?\\bibliography\{references\}"
+        @"|\\reportappendix(?:\[.*?\])?\{.\}\{[^}]+\}|\\discenvelope|\\tableofcontents|\\bibliographystyle.*?\\bibliography\{references\}"
     let paragraphs s =
         for line in Regex.Split(s,@"\n\s*\n") do
             if not (String.IsNullOrWhiteSpace line) then blocks.Add(Paragraph(trim line))
@@ -127,6 +150,7 @@ let parse () =
             let parts = ["Приложение "+g 2;"("+tag+")";g 3]
             heading (String.concat " " parts) 1 (String.concat "\n" parts)
         | _ when t.StartsWith(@"\tableofcontents") -> blocks.Add Contents
+        | _ when t= @"\discenvelope" -> blocks.Add DiscEnvelope
         | _ when t.StartsWith(@"\bibliographystyle") -> bibliography()
         | _ ->
             let g = fields @"\\grid\{(.+?)\}\{(.+?)\}\{\d+\}\s*\{(.*?)\}\{\\(\w+Rows)\}"
@@ -161,7 +185,7 @@ let equations =
             match b with
             | Table(_,_,rows) -> for row in rows do for value,_ in row do yield value
             | Heading(t,_,_) | Paragraph t | Bibliography t | Equation(t,_) | Notation(t,_) | Figure(t,_) -> yield t
-            | Contents -> () }
+            | Contents | DiscEnvelope -> () }
     let keys = values |> Seq.collect (matches @"\\\((.*?)\\\)") |> Seq.map (fun m -> group m 1) |> Seq.distinct |> Seq.toArray
     let latex = keys |> Array.map (fun k -> @"\("+k+ @"\)") |> String.concat "\n\n" |> replace @"\\bar ([RB])" @"\overline{$1}"
     File.WriteAllText(file "math.tex",latex)
@@ -214,8 +238,11 @@ let rich p (text:string) size bold =
         let s = plain txt
         if s.IndexOfAny([|'\\';'{';'}'|])>=0 then failwith ("Необработанная команда LaTeX в "+s)
         if s.Length>0 then
+            let link = parent.Name = w+"hyperlink"
             let props = node "rPr" [if useBold then yield node "b" []
-                                    yield value "sz" (2*size)]
+                                    if link then yield value "color" "000000"
+                                    yield value "sz" (2*size)
+                                    if link then yield value "u" "none"]
             let r = node "r" [props]
             for part in Regex.Split(s,"(\n|\t)") do
                 if part="\n" then add r (node "br" [])
@@ -223,12 +250,19 @@ let rich p (text:string) size bold =
                 elif part<>"" then add r (paraText part)
             add parent r
     let mutable pos = 0
-    for m in matches @"\\\((.*?)\\\)|\\textbf\{(.*?)\}|\\url\{(.*?)\}|\\href\{(.*?)\}\{(.*?)\}|NUMPAGES" text do
+    let tokens = @"\\\((.*?)\\\)|\\textbf\{(.*?)\}|\\url\{(.*?)\}|\\href\{(.*?)\}\{(.*?)\}|NUMPAGES|" + appendixLinks
+    for m in matches tokens text do
         write p bold text[pos..m.Index-1]
         let g = group m
         if m.Groups[1].Success then add p (XElement(equations[g 1]))
         elif m.Groups[2].Success then write p true (g 2)
         elif m.Value="NUMPAGES" then field p "NUMPAGES" total
+        elif m.Groups[6].Success then
+            let prefix = "Приложение " + g 7 + " "
+            let _,_,anchor = headings |> Seq.find (fun (t,_,_) -> t.StartsWith prefix)
+            let h = node "hyperlink" [prop "anchor" anchor]
+            write h false (g 7)
+            add p h
         else
             let url,caption = if g 3<>"" then g 3,g 3 else g 4,g 5
             let h = node "hyperlink" [XAttribute(rel+"id",register "hyperlink" url)]
@@ -266,13 +300,15 @@ let forms () =
     let institution newPage =
         let lines = (between @"{\centering" @"\par}}" front).Split('\n') |> Array.filter (fun t -> t.Trim()<>"" && not (t.Contains "medskip"))
         for i,s in Array.indexed lines do
-            para {center with Before=(if i=6 then 8 else 0);New=newPage && i=0} (s.Trim().TrimEnd('\\').Replace(@"\par",""))
+            let ministry = if newPage then constants["ministry"].ToUpperInvariant() else constants["ministry"]
+            let line = s.Trim().TrimEnd('\\').Replace(@"\par","").Replace("#1",ministry)
+            para {center with Before=(if i=5 then 8 else 0);New=newPage && i=0} line
     let sign indent before txt = para {left with Left=indent;Line=264;Before=before} txt
     let date = "___.____."+constants["courseyear"]
     let dateField = "«___» ____________ 20__~г."
     institution false
     para {center with Before=73;After=24;Bold=true} (constants["coursetopic"].ToUpperInvariant().Replace(" ДЛЯ ","\nДЛЯ "))
-    para center ("Пояснительная записка к курсовой работе по дисциплине\n"+constants["coursename"])
+    para center ("Курсовая работа\nпо дисциплине\n"+constants["coursename"])
     sign 92. 54 ("Студент гр. "+constants["studentgroup"])
     sign 92. 0 ("__________  "+constants["coursestudent"])
     sign 92. 0 date
@@ -367,9 +403,9 @@ let figure title i =
     content.Add p
     para {center with Before=4;After=15} title
 let toc () =
-    para {center with Line=360;After=17;New=true;Style="Heading1"} "Оглавление"
+    para {center with After=17;New=true;Style="Heading1"} "Оглавление"
     for i,(name,level,id) in Seq.indexed headings do
-        let p = paragraph {left with Line=360;Left=(if level=2 then 9. else 0.);Tabs=[("right",164.5,"dot")]} (name+"\t")
+        let p = paragraph {left with Line=360;Left=(if level=2 then 3.5 else 0.);Tabs=[("right",164.5,"dot")]} (name+"\t")
         let page = pages[i]+(if name.StartsWith "Приложение" then 1 else 0)
         field p ("PAGEREF "+id+ @" \h") page
         content.Add p
@@ -381,6 +417,8 @@ let render () =
         let notation = match next with Some (Notation _) -> true | _ -> false
         match b with
         | Contents -> toc()
+        | DiscEnvelope ->
+            renderTable "disc" [|[|("Место для вклейки конверта с диском",1)|]|]
         | Heading(name,level,id) ->
             let start = level=1 || pageHeads.Contains(name[name.IndexOf(' ')+1..])
             let before = match previous with Some (Heading _) -> 0 | _ -> if start then 0 else 17
@@ -392,7 +430,7 @@ let render () =
         | Paragraph text ->
             let before = match previous with Some (Table _) -> 10 | _ -> 0
             let keep = match next with Some (Equation _) -> true | _ -> false
-            let after = if next.IsNone then 30 else 0
+            let after = if next=Some DiscEnvelope then 31 else 0
             para {normal with Before=before;Keep=keep;After=after;New=text.StartsWith "PAGESTART "} (text.Replace("PAGESTART ",""))
         | Bibliography t -> para {normal with Together=true} t
         | Notation(t,tag) ->
@@ -407,7 +445,6 @@ let render () =
             renderTable key rows
             tables <- tables+1
     if tables<>Regex.Matches(aux,@"\\newlabel\{tab:").Count then failwith "Проверьте таблицы"
-    renderTable "disc" [|[|("Место для вклейки конверта с диском",1)|]|]
     printfn "DOCX, %d таблиц, %d рисунка, %d источника" tables plots.Count cites.Count
 render()
 let save () =
